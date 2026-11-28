@@ -3,7 +3,7 @@ import time
 from src.veri_yapilari import AramaSonucu
 
 
-# ==============================================================================
+# ===============================================================================
 # 1. BÖLÜM: SEZGİSEL MESAFE HESABI - h(n)
 # Amaç: Bulunduğumuz odadan hedef birime kuş uçuşu veya koridor mantığıyla
 # tahmini ne kadar yol kaldığını hesaplamak.
