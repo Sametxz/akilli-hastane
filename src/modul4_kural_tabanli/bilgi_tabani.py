@@ -7,6 +7,9 @@ def kardiyak_risk_var_mi(hasta, bulanik):
 def kritik_gogus_agrisi_mi(hasta, bulanik):
     return bulanik.risk_seviyesi == "Kritik" and hasta.gogus_agrisi
 
+def sok_suphesi_var_mi(hasta, bulanik):
+    return hasta.tansiyon_buyuk < 90 and hasta.nabiz > 100
+
 def kurallari_getir():
     # TODO (Rol 7): Tibbi olgulara gore IF-THEN kurallarini ve cakisma cozumu icin
     # oncelik degerlerini (yuksek sayi = yuksek oncelik) ekle.
@@ -27,6 +30,14 @@ def kurallari_getir():
             "on_tani": "Akut Miyokard Enfarktusu Suphesi (Taslak)",
             "hedef_birim": "Yogun_Bakim",
             "kosul": kritik_gogus_agrisi_mi,
+        },
+        {
+            "id": "K3",
+            "oncelik": 200,
+            "aciklama": "Sistolik tansiyon 90'dan dusuk ve nabiz 100'den yuksekse sok suphesi",
+            "on_tani": "Sok Suphesi (Taslak)",
+            "hedef_birim": "Yogun_Bakim",
+            "kosul": sok_suphesi_var_mi,
         },
     ]
     return ornek_kurallar
