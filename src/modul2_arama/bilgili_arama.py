@@ -1,31 +1,31 @@
-# Modul 2: Bilgili (Sezgisel) Arama Algoritmalari (Greedy Best-First, A*)
-# Sorumlu: Rol 4 (Bilgili Arama Algoritmalari Sorumlusu)
-
+import math
+import time
 from src.veri_yapilari import AramaSonucu
 
 
+# ==============================================================================
+# 1. BOLUM: SEZGISEL MESAFE HESABI - h(n)
+# Amac: Bulundugumuz odadan hedef birime kus ucusu veya koridor mantigiyla
+# tahmini ne kadar yol kaldigini hesaplamak.
+# ==============================================================================
 def sezgisel_hesapla(graf, dugum, hedef, yontem="manhattan"):
-    # TODO (Rol 4): Manhattan veya Kus Ucusu (SLD / Oklid) mesafesini hesapla.
-    return 0.0
+    # Eger haritada (graf.koordinatlar) bu yerin koordinati yoksa program
+    # hata verip durmasin diye direkt 0.0 donduruyorum.
+    if dugum not in graf.koordinatlar or hedef not in graf.koordinatlar:
+        return 0.0
 
+    # Baslangic ve hedef noktanin haritadaki (x, y) konumlarini aliyorum
+    x1, y1 = graf.koordinatlar[dugum]
+    x2, y2 = graf.koordinatlar[hedef]
 
-def greedy_ara(graf, baslangic, hedef, yontem="manhattan"):
-    # TODO (Rol 4): OPEN ve CLOSED listelerini tutarak Greedy Best-First Search yaz.
-    return AramaSonucu(
-        algoritma_adi="Greedy Best-First (Taslak)",
-        yol=[baslangic, hedef],
-        toplam_maliyet=0.0,
-        genisletilen_dugum=0,
-        sure_ms=0.0,
-    )
+    # Manhattan yontemi: Yatay ve dikey adim farklarini topluyorum.
+    # Hastane icinde capraz duvarlardan gecemeyecegimiz icin koridor mantigina uyar.
+    if yontem == "manhattan":
+        return float(abs(x1 - x2) + abs(y1 - y2))
 
+    # Kus ucusu (SLD / Oklid) yontemi: Iki nokta arasindaki en kisa duz cizgi mesafesi.
+    if yontem in ("sld", "oklid"):
+        return float(math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2))
 
-def a_star_ara(graf, baslangic, hedef, yontem="manhattan"):
-    # TODO (Rol 4): f(n) = g(n) + h(n) ile OPEN ve CLOSED listelerini tutarak A* yaz.
-    return AramaSonucu(
-        algoritma_adi="A* (Taslak)",
-        yol=[baslangic, hedef],
-        toplam_maliyet=0.0,
-        genisletilen_dugum=0,
-        sure_ms=0.0,
-    )
+    # Farkli bir yontem ismi gonderilirse varsayilan olarak manhattan kullaniyorum.
+    return float(abs(x1 - x2) + abs(y1 - y2))
