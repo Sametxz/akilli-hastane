@@ -4,9 +4,9 @@ from src.veri_yapilari import AramaSonucu
 
 
 # ==============================================================================
-# 1. BOLUM: SEZGISEL MESAFE HESABI - h(n)
-# Amac: Bulundugumuz odadan hedef birime kus ucusu veya koridor mantigiyla
-# tahmini ne kadar yol kaldigini hesaplamak.
+# 1. BÖLÜM: SEZGİSEL MESAFE HESABI - h(n)
+# Amaç: Bulunduğumuz odadan hedef birime kuş uçuşu veya koridor mantığıyla
+# tahmini ne kadar yol kaldığını hesaplamak.
 # ==============================================================================
 def sezgisel_hesapla(graf, dugum, hedef, yontem="manhattan"):
     # Eger haritada (graf.koordinatlar) bu yerin koordinati yoksa program
@@ -30,10 +30,11 @@ def sezgisel_hesapla(graf, dugum, hedef, yontem="manhattan"):
     # Farkli bir yontem ismi gonderilirse varsayilan olarak manhattan kullaniyorum.
     return float(abs(x1 - x2) + abs(y1 - y2))
 
+
 # ==============================================================================
-# 2. BOLUM: GREEDY BEST-FIRST SEARCH (ACGOZLU EN IYI ONCELIKLI ARAMA)
-# Amac: Sadece hedefe tahmini yakinliga h(n) bakarak hizlica hedefe ulasmak.
-# Not: Yoldaki gercek maliyeti umursamadigi icin en ucuz yolu garanti etmez.
+# 2. BOLUM: GREEDY BEST-FIRST SEARCH (AÇGÖZLÜ EN İYİ ÖNCELİKLİ ARAMA)
+# Amac: Sadece hedefe tahmini yakınlığa h(n) bakarak hızlıca hedefe ulaşmak.
+# Not: Yoldaki gerçek maliyeti umursamadığı için en ucuz yolu garanti etmez.
 # ==============================================================================
 def greedy_ara(graf, baslangic, hedef, yontem="manhattan"):
     # Algoritmanin ne kadar surede bittigini olcmek icin kronometreyi baslatiyorum
@@ -111,10 +112,11 @@ def greedy_ara(graf, baslangic, hedef, yontem="manhattan"):
         closed_listesi_son=closed_listesi,
     )
 
+
 # ==============================================================================
-# 3. BOLUM: A* (A-STAR) ALGORITMASI
-# Amac: Hem simdiye kadar geldigimiz gercek maliyeti g(n) hem de hedefe kalan
-# tahmini mesafeyi h(n) toplayip f(n) = g(n) + h(n) ile en uygun yolu bulmak.
+# 3. BOLUM: A* (A-STAR) ALGORİTMASI
+# Amaç: Hem şimdiye kadar geldiğimiz gerçek maliyeti g(n) hem de hedefe kalan
+# tahmini mesafeyi h(n) toplayıp f(n) = g(n) + h(n) ile en uygun yolu bulmak.
 # ==============================================================================
 def a_star_ara(graf, baslangic, hedef, yontem="manhattan"):
     baslangic_zamani = time.perf_counter()
