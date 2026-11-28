@@ -1,6 +1,8 @@
 # Modul 4: Tibbi Bilgi Tabani, IF-THEN Kurallari ve Cakisma Oncelikleri
 # Sorumlu: Rol 7 (Mantiksal Bilgi Tabani Muhendisi)
 
+def kardiyak_risk_var_mi(hasta):
+    return hasta.yas > 50 and hasta.gogus_agrisi
 
 def kurallari_getir():
     # TODO (Rol 7): Tibbi olgulara gore IF-THEN kurallarini ve cakisma cozumu icin
@@ -13,6 +15,7 @@ def kurallari_getir():
             "aciklama": "Yas > 50 ve gogus agrisi varsa yuksek kardiyak risk",
             "on_tani": "Akut Koroner Sendrom Suphesi (Taslak)",
             "hedef_birim": "Kardiyoloji",
+            "kosul": kardiyak_risk_var_mi,
         }
     ]
     return ornek_kurallar
