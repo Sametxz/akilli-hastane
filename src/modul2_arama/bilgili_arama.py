@@ -110,3 +110,78 @@ def greedy_ara(graf, baslangic, hedef, yontem="manhattan"):
         open_listesi_son=open_listesi,
         closed_listesi_son=closed_listesi,
     )
+
+# ==============================================================================
+# 3. BOLUM: A* (A-STAR) ALGORITMASI
+# Amac: Hem simdiye kadar geldigimiz gercek maliyeti g(n) hem de hedefe kalan
+# tahmini mesafeyi h(n) toplayip f(n) = g(n) + h(n) ile en uygun yolu bulmak.
+# ==============================================================================
+def a_star_ara(graf, baslangic, hedef, yontem="manhattan"):
+    baslangic_zamani = time.perf_counter()
+
+    open_listesi = [baslangic]
+    closed_listesi = []
+
+    # g_maliyeti: Baslangictan o dugume kadar gercekte kac birim maliyetle geldik
+    g_maliyeti = {baslangic: 0.0}
+    onceki = {baslangic: None}
+    genisletilen_dugum = 0
+    hedefe_ulasildi = False
+
+    while open_listesi:
+        # A* farki burada: Sadece tahmine degil, g(n) + h(n) toplamina bakiyorum
+        suanki = min(
+            open_listesi,
+            key=lambda d: g_maliyeti.get(d, float("inf"))
+            + sezgisel_hesapla(graf, d, hedef, yontem),
+        )
+        open_listesi.remove(suanki)
+
+        if suanki in closed_listesi:
+            continue
+
+        closed_listesi.append(suanki)
+        genisletilen_dugum += 1
+
+        if suanki == hedef:
+            hedefe_ulasildi = True
+            break
+
+        # Komsulari gezerken kenar maliyetini de hesaba katiyorum
+        for komsu, kenar_maliyeti in graf.komsular.get(suanki, []):
+            if komsu in closed_listesi:
+                continue
+
+            # Su anki dugum uzerinden o komsuya gidersem yeni maliyet ne olur?
+            yeni_g = g_maliyeti[suanki] + kenar_maliyeti
+
+            # Eger bu komsuya ilk defa gidiyorsam veya daha ucuz bir yol bulduysam
+            # maliyetini ve geldigim yeri guncelliyorum
+            if yeni_g < g_maliyeti.get(komsu, float("inf")):
+                g_maliyeti[komsu] = yeni_g
+                onceki[komsu] = suanki
+                if komsu not in open_listesi:
+                    open_listesi.append(komsu)
+
+    # Hedefe ulastiysam yolu tersten takip edip duzeltiyorum
+    yol = []
+    if hedefe_ulasildi:
+        adim = hedef
+        while adim is not None:
+            yol.append(adim)
+            adim = onceki[adim]
+        yol.reverse()
+
+    # Hedefe ulastiysam hesaplanan en iyi g maliyetini aliyorum
+    toplam_maliyet = g_maliyeti[hedef] if hedefe_ulasildi else 0.0
+    sure_ms = (time.perf_counter() - baslangic_zamani) * 1000
+
+    return AramaSonucu(
+        algoritma_adi="A*",
+        yol=yol,
+        toplam_maliyet=float(toplam_maliyet),
+        genisletilen_dugum=genisletilen_dugum,
+        sure_ms=sure_ms,
+        open_listesi_son=open_listesi,
+        closed_listesi_son=closed_listesi,
+    )
