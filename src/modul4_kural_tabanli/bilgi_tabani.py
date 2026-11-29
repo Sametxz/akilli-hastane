@@ -13,6 +13,9 @@ def sok_suphesi_var_mi(hasta, bulanik):
 def yasli_atesli_mi(hasta, bulanik):
     return hasta.ates >= 38 and hasta.yas >= 65
 
+def tansiyon_krizi_var_mi(hasta, bulanik):
+    return hasta.tansiyon_buyuk >= 180 or hasta.tansiyon_kucuk >= 120
+
 def kurallari_getir():
     # TODO (Rol 7): Tibbi olgulara gore IF-THEN kurallarini ve cakisma cozumu icin
     # oncelik degerlerini (yuksek sayi = yuksek oncelik) ekle.
