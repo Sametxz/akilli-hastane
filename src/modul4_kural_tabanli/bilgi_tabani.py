@@ -63,7 +63,7 @@ def kurallari_getir():
             "oncelik": 80,
             "aciklama": "Ates 38 ve uzeri, yas 65 ve uzeri ise yasli hastada ates enfeksiyon suphesi",
             "on_tani": "Yasli Hastada Atesli Enfeksiyon Suphesi (Taslak)",
-            "hedef_birim": "Acil_Musahede",
+            "hedef_birim": "Acil_Giris",
             "kosul": yasli_atesli_mi,
         },
         {
@@ -71,7 +71,7 @@ def kurallari_getir():
             "oncelik": 120,
             "aciklama": "Sistolik 180 ve uzeri veya diyastolik 120 ve uzeri ise hipertansif kriz suphesi",
             "on_tani": "Hipertansif Kriz Suphesi (Taslak)",
-            "hedef_birim": "Acil_Musahede",
+            "hedef_birim": "Acil_Giris",
             "kosul": tansiyon_krizi_var_mi,
         },
         {
@@ -87,7 +87,7 @@ def kurallari_getir():
             "oncelik": 50,
             "aciklama": "Risk seviyesi Orta ise gozlem gerekir",
             "on_tani": "Gozlem Gerektiren Hasta (Taslak)",
-            "hedef_birim": "Acil_Musahede",
+            "hedef_birim": "Acil_Giris",
             "kosul": orta_risk_mi,
         },
     ]
