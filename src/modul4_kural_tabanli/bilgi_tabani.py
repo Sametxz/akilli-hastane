@@ -23,10 +23,9 @@ def orta_risk_mi(hasta, bulanik):
     return bulanik.risk_seviyesi == "Orta"
 
 def kurallari_getir():
-    # TODO (Rol 7): Tibbi olgulara gore IF-THEN kurallarini ve cakisma cozumu icin
-    # oncelik degerlerini (yuksek sayi = yuksek oncelik) ekle.
+    # Oncelik degerleri: yuksek sayi = yuksek oncelik (cakisma cozumu icin).
     # hedef_birim degerleri Rol 2'nin graf.py dugum isimleriyle ayni olmali.
-    ornek_kurallar = [
+    kurallar = [
         {
             "id": "K1",
             "oncelik": 100,
@@ -52,7 +51,7 @@ def kurallari_getir():
             "kosul": sok_suphesi_var_mi,
         },
         {
-            "id": "k4",
+            "id": "K4",
             "oncelik": 80,
             "aciklama": "Ates 38 ve uzeri, yas 65 ve uzeri ise yasli hastada ates enfeksiyon suphesi",
             "on_tani": "Yasli Hastada Atesli Enfeksiyon Suphesi (Taslak)",
@@ -85,3 +84,21 @@ def kurallari_getir():
         },
     ]
     return ornek_kurallar
+
+
+def tetiklenen_kurallari_bul(hasta, bulanik):
+    tetiklenenler = []
+    for kural in kurallari_getir():
+        if kural["kosul"](hasta, bulanik):
+            tetiklenenler.append(kural)
+    return tetiklenenler
+
+
+def en_oncelikli_kurali_sec(tetiklenenler):
+    if len(tetiklenenler) == 0:
+        return None
+    en_iyi = tetiklenenler[0]
+    for kural in tetiklenenler:
+        if kural["oncelik"] > en_iyi["oncelik"]:
+            en_iyi = kural
+    return en_iyi
