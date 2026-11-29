@@ -59,5 +59,29 @@ def kurallari_getir():
             "hedef_birim": "Acil_Musahede",
             "kosul": yasli_atesli_mi,
         },
+        {
+            "id": "K5",
+            "oncelik": 120,
+            "aciklama": "Sistolik 180 ve uzeri veya diyastolik 120 ve uzeri ise hipertansif kriz suphesi",
+            "on_tani": "Hipertansif Kriz Suphesi (Taslak)",
+            "hedef_birim": "Acil_Musahede",
+            "kosul": tansiyon_krizi_var_mi,
+        },
+        {
+            "id": "K6",
+            "oncelik": 130,
+            "aciklama": "Nabiz 130'dan yuksek ve gogus agrisi varsa ritim bozuklugu suphesi",
+            "on_tani": "Kalp Ritim Bozuklugu Suphesi (Taslak)",
+            "hedef_birim": "Kardiyoloji",
+            "kosul": ritim_bozuklugu_suphesi_var_mi,
+        },
+        {
+            "id": "K7",
+            "oncelik": 50,
+            "aciklama": "Risk seviyesi Orta ise gozlem gerekir",
+            "on_tani": "Gozlem Gerektiren Hasta (Taslak)",
+            "hedef_birim": "Acil_Musahede",
+            "kosul": orta_risk_mi,
+        },
     ]
     return ornek_kurallar
