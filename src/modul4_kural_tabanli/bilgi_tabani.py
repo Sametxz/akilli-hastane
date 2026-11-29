@@ -1,5 +1,13 @@
 # Modul 4: Tibbi Bilgi Tabani, IF-THEN Kurallari ve Cakisma Oncelikleri
 # Sorumlu: Rol 7 (Mantiksal Bilgi Tabani Muhendisi)
+# ---------------------------------------------------------------
+# Kural yapisi (Rol 8 icin not):
+# Her kural bir sozluk: id, oncelik, aciklama, on_tani,
+# hedef_birim, kosul.
+# "kosul" bir fonksiyondur: kural["kosul"](hasta, bulanik)
+# seklinde cagrilir ve True/False dondurur.
+# "oncelik": yuksek sayi = yuksek oncelik.
+# ---------------------------------------------------------------
 
 def kardiyak_risk_var_mi(hasta, bulanik):
     return hasta.yas > 50 and hasta.gogus_agrisi
@@ -87,6 +95,7 @@ def kurallari_getir():
 
 
 def tetiklenen_kurallari_bul(hasta, bulanik):
+    """Kosulu saglanan tum kurallarin listesini dondurur."""
     tetiklenenler = []
     for kural in kurallari_getir():
         if kural["kosul"](hasta, bulanik):
@@ -95,6 +104,8 @@ def tetiklenen_kurallari_bul(hasta, bulanik):
 
 
 def en_oncelikli_kurali_sec(tetiklenenler):
+    """Tetiklenen kurallar arasindan en yuksek oncelikli olani dondurur.
+    Liste bos ise None dondurur. Esitlikte listede ilk gelen kalir."""
     if len(tetiklenenler) == 0:
         return None
     en_iyi = tetiklenenler[0]
