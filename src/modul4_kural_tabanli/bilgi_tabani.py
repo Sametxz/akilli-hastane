@@ -10,6 +10,9 @@ def kritik_gogus_agrisi_mi(hasta, bulanik):
 def sok_suphesi_var_mi(hasta, bulanik):
     return hasta.tansiyon_buyuk < 90 and hasta.nabiz > 100
 
+def yasli_atesli_mi(hasta, bulanik):
+    return hasta.ates >= 38 and hasta.yas >= 65
+
 def kurallari_getir():
     # TODO (Rol 7): Tibbi olgulara gore IF-THEN kurallarini ve cakisma cozumu icin
     # oncelik degerlerini (yuksek sayi = yuksek oncelik) ekle.
@@ -38,6 +41,14 @@ def kurallari_getir():
             "on_tani": "Sok Suphesi (Taslak)",
             "hedef_birim": "Yogun_Bakim",
             "kosul": sok_suphesi_var_mi,
+        },
+        {
+            "id": "k4",
+            "oncelik": 80,
+            "aciklama": "Ates 38 ve uzeri, yas 65 ve uzeri ise yasli hastada ates enfeksiyon suphesi",
+            "on_tani": "Yasli Hastada Atesli Enfeksiyon Suphesi (Taslak)",
+            "hedef_birim": "Acil_Musahede",
+            "kosul": yasli_atesli_mi,
         },
     ]
     return ornek_kurallar
