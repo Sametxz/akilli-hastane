@@ -83,7 +83,7 @@ def kurallari_getir():
             "kosul": orta_risk_mi,
         },
     ]
-    return ornek_kurallar
+    return kurallar
 
 
 def tetiklenen_kurallari_bul(hasta, bulanik):
