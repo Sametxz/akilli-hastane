@@ -19,6 +19,9 @@ def tansiyon_krizi_var_mi(hasta, bulanik):
 def ritim_bozuklugu_suphesi_var_mi(hasta, bulanik):
     return hasta.nabiz > 130 and hasta.gogus_agrisi
 
+def orta_risk_mi(hasta, bulanik):
+    return bulanik.risk_seviyesi == "Orta"
+
 def kurallari_getir():
     # TODO (Rol 7): Tibbi olgulara gore IF-THEN kurallarini ve cakisma cozumu icin
     # oncelik degerlerini (yuksek sayi = yuksek oncelik) ekle.
