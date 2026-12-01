@@ -8,13 +8,17 @@ if PROJE_YOLU not in sys.path:
     sys.path.insert(0, PROJE_YOLU)
 
 from src.veri_yapilari import Hasta, BulanikSonuc
+from src.modul2_arama.graf import hastane_grafini_olustur
 from src.modul4_kural_tabanli.bilgi_tabani import kurallari_getir
 from src.modul4_kural_tabanli.cikarim_motoru import (
     calisma_bellegi_olustur,
+    ileri_zincirleme_calistir,
     kosul_saglandi_mi,
     kosulu_var_mi,
     kural_saglandi_mi,
+    kurali_atesle,
     kurali_normallestir,
+    zincirleme_dongusu,
 )
 
 
@@ -187,6 +191,197 @@ def test_normallestirme_asil_kurali_degistirmez():
 def test_gercek_bilgi_tabani_cokmeden_degerlendirilir():
     for kural in kurallari_getir():
         assert saglaniyor_mu(kural, hasta_olustur(), bulanik_olustur()) in [True, False]
+
+
+def ders_kurallari():
+    return [
+        {"id": "K1", "kosullar": [("A", "==", True), ("B", "==", True)], "sonuclar": {"D": True}},
+        {"id": "K2", "kosullar": [("B", "==", True)], "sonuclar": {"C": True}},
+        {"id": "K3", "kosullar": [("C", "==", True), ("D", "==", True)], "sonuclar": {"E": True}},
+    ]
+
+
+def girdi_kurali(*olgular):
+    return {
+        "id": "G",
+        "oncelik": 1000,
+        "kosullar": [("yas", ">", 0)],
+        "sonuclar": dict.fromkeys(olgular, True),
+    }
+
+
+def zincir_kurallari():
+    return [
+        {
+            "id": "Z2",
+            "oncelik": 90,
+            "aciklama": "Kardiyak risk yuksek ve skor 70 ustuyse kardiyolojiye sevk",
+            "kosullar": [("kardiyak_risk", "==", "yuksek"), ("aciliyet_skoru", ">=", 70)],
+            "sonuclar": {"on_tani": "Akut Koroner Sendrom", "hedef_birim": "Kardiyoloji"},
+        },
+        {
+            "id": "Z1",
+            "oncelik": 80,
+            "aciklama": "Yas > 50 ve gogus agrisi varsa kardiyak risk yuksek",
+            "kosullar": [("yas", ">", 50), ("gogus_agrisi", "==", True)],
+            "sonuclar": {"kardiyak_risk": "yuksek"},
+        },
+    ]
+
+
+def sok_hastasi():
+    return hasta_olustur(yas=70, nabiz=140, tansiyon_buyuk=80)
+
+
+def calistir(kurallar, hasta=None, bulanik=None, strateji="oncelik"):
+    if hasta is None:
+        hasta = hasta_olustur()
+    if bulanik is None:
+        bulanik = bulanik_olustur()
+    return ileri_zincirleme_calistir(hasta, bulanik, kurallar, strateji)
+
+
+def test_ders_ornegi_a_b_den_d_c_e_uretir():
+    kurallar = [girdi_kurali("A", "B")] + ders_kurallari()
+    assert calistir(kurallar).tetiklenen_kurallar == ["G", "K1", "K2", "K3"]
+
+
+def test_ders_ornegi_b_yoksa_hicbiri_ateslenmez():
+    assert calistir([girdi_kurali("A")] + ders_kurallari()).tetiklenen_kurallar == ["G"]
+
+
+def test_ders_ornegi_olgulari_ve_turlari():
+    hasta, bulanik = hasta_olustur(), bulanik_olustur()
+    kurallar = [kurali_normallestir(kural) for kural in ders_kurallari()]
+    bellek = {"A": True, "B": True}
+    iz = zincirleme_dongusu(kurallar, bellek, hasta, bulanik, "sira")
+    assert [kayit["yeni_olgular"] for kayit in iz] == [{"D": True}, {"C": True}, {"E": True}]
+    kumeler = []
+    for kayit in iz:
+        kumeler.append([kural["id"] for kural in kayit["catisma_kumesi"]])
+    assert kumeler == [["K1", "K2"], ["K2"], ["K3"]]
+
+
+def test_ara_olgu_hedef_birime_zincirlenir():
+    sonuc = calistir(zincir_kurallari())
+    assert sonuc.tetiklenen_kurallar == ["Z1", "Z2"]
+    assert sonuc.on_tani == "Akut Koroner Sendrom"
+    assert sonuc.hedef_birim == "Kardiyoloji"
+
+
+def test_ara_olgu_yoksa_zincir_kurulmaz():
+    assert calistir(zincir_kurallari(), hasta_olustur(yas=40)).tetiklenen_kurallar == []
+
+
+def test_fonksiyonlu_kural_tuple_kuralini_tetikler():
+    tuple_kural = {
+        "id": "T1",
+        "oncelik": 10,
+        "kosullar": [("hedef_birim", "==", "Kardiyoloji")],
+        "sonuclar": {"ekg": True},
+    }
+    sonuc = calistir([tuple_kural] + fonksiyonlu_kurallar())
+    assert sonuc.tetiklenen_kurallar == ["K1", "T1"]
+
+
+def test_yuksek_oncelikli_kural_kazanir():
+    sonuc = calistir(fonksiyonlu_kurallar(), sok_hastasi(), bulanik_olustur(risk="Kritik"))
+    assert sonuc.tetiklenen_kurallar == ["K3", "K2", "K6", "K1"]
+    assert sonuc.on_tani == "Sok Suphesi"
+    assert sonuc.hedef_birim == "Yogun_Bakim"
+
+
+def test_esit_oncelikte_listede_ilk_gelen_kazanir():
+    kurallar = []
+    for kimlik, birim in [("A1", "Kardiyoloji"), ("A2", "Yogun_Bakim")]:
+        kurallar.append({
+            "id": kimlik,
+            "oncelik": 50,
+            "kosullar": [("yas", ">", 0)],
+            "sonuclar": {"hedef_birim": birim},
+        })
+    for strateji in ["oncelik", "ozgulluk", "sira"]:
+        assert calistir(kurallar, strateji=strateji).hedef_birim == "Kardiyoloji"
+    kurallar.reverse()
+    assert calistir(kurallar).hedef_birim == "Yogun_Bakim"
+
+
+def test_uc_strateji_farkli_kural_secer():
+    kurallar = [
+        {"id": "S", "oncelik": 1, "kosullar": [("yas", ">", 50)], "hedef_birim": "Noroloji"},
+        {
+            "id": "Z",
+            "oncelik": 2,
+            "kosullar": [("yas", ">", 50), ("gogus_agrisi", "==", True)],
+            "hedef_birim": "Kardiyoloji",
+        },
+        {"id": "O", "oncelik": 3, "kosullar": [("yas", ">", 50)], "hedef_birim": "Yogun_Bakim"},
+    ]
+    assert calistir(kurallar, strateji="sira").hedef_birim == "Noroloji"
+    assert calistir(kurallar, strateji="ozgulluk").hedef_birim == "Kardiyoloji"
+    assert calistir(kurallar, strateji="oncelik").hedef_birim == "Yogun_Bakim"
+    assert calistir(kurallar).hedef_birim == "Yogun_Bakim"
+
+
+def test_bilinmeyen_strateji_hata_verir():
+    try:
+        calistir(fonksiyonlu_kurallar(), strateji="rastgele")
+    except ValueError:
+        return
+    assert False, "ValueError bekleniyordu"
+
+
+def test_celiskide_ilk_deger_korunur():
+    bellek = {"lamba": "dur"}
+    kural = kurali_normallestir({"id": "L", "sonuclar": {"lamba": "gec", "not": "x"}})
+    yeni_olgular, celiskiler = kurali_atesle(kural, bellek)
+    assert bellek == {"lamba": "dur", "not": "x"}
+    assert yeni_olgular == {"not": "x"}
+    assert celiskiler == {"lamba": "gec"}
+
+
+def test_ayni_deger_celiski_sayilmaz():
+    bellek = {"hedef_birim": "Yogun_Bakim"}
+    kural = kurali_normallestir({"id": "K", "hedef_birim": "Yogun_Bakim"})
+    assert kurali_atesle(kural, bellek) == ({}, {})
+
+
+def test_kural_hasta_olgusunu_degistiremez():
+    kural = {"id": "Y", "kosullar": [("yas", ">", 50)], "sonuclar": {"yas": 10}}
+    izleyen = {"id": "I", "kosullar": [("yas", "==", 10)], "sonuclar": {"x": True}}
+    assert calistir([kural, izleyen]).tetiklenen_kurallar == ["Y"]
+
+
+def test_dongulu_kurallarda_her_kural_bir_kez_ateslenir():
+    kurallar = [
+        girdi_kurali("X"),
+        {"id": "D1", "kosullar": [("X", "==", True)], "sonuclar": {"Y": True}},
+        {"id": "D2", "kosullar": [("Y", "==", True)], "sonuclar": {"X": True}},
+    ]
+    assert calistir(kurallar).tetiklenen_kurallar == ["G", "D1", "D2"]
+
+
+def test_sonuc_yoksa_hasta_bulundugu_konumda_kalir():
+    hasta = hasta_olustur(yas=25, nabiz=80, gogus_agrisi=False, konum="Triyaj")
+    for kurallar in [fonksiyonlu_kurallar(), []]:
+        sonuc = calistir(kurallar, hasta)
+        assert sonuc.on_tani == "Kesin on tani konulamadi"
+        assert sonuc.hedef_birim == "Triyaj"
+        assert sonuc.tetiklenen_kurallar == []
+
+
+def test_kosulsuz_kural_akisi_bozmaz():
+    kosulsuz = {"id": "K0", "oncelik": 500, "on_tani": "X", "hedef_birim": "Noroloji"}
+    sonuc = calistir([kosulsuz] + fonksiyonlu_kurallar())
+    assert sonuc.tetiklenen_kurallar == ["K1"]
+    assert sonuc.hedef_birim == "Kardiyoloji"
+
+
+def test_gercek_bilgi_tabani_hedefi_grafta():
+    graf = hastane_grafini_olustur()
+    for hasta in [hasta_olustur(), sok_hastasi(), hasta_olustur(yas=25, gogus_agrisi=False)]:
+        sonuc = calistir(kurallari_getir(), hasta)
+        assert sonuc.hedef_birim in graf.komsular
 
 
 if __name__ == "__main__":

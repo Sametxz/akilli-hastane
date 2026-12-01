@@ -72,16 +72,90 @@ def kural_saglandi_mi(kural, bellek, hasta, bulanik_sonuc):
     return True
 
 
-def ileri_zincirleme_calistir(hasta, bulanik_sonuc, kurallar):
-    # TODO (Rol 8): Hasta olgularini (facts) kullanarak Modus Ponens mantigiyla
-    # ileriye dogru zincirleme (Forward Chaining) calistir.
-    # Ayni anda birden fazla kural tetiklenirse Rol 7'nin oncelik stratejisine gore sec.
-    # Ayrica "Bu karar neden verildi?" sorusuna adim adim aciklama_adimlari uret.
+def kural_kriteri(kural, strateji):
+    if strateji == "oncelik":
+        return kural["oncelik"]
+    elif strateji == "ozgulluk":
+        # fonksiyonun ici gorulemedigi icin tek kosul sayilir
+        fonksiyon_sayisi = 1 if kural["kosul"] is not None else 0
+        return len(kural["kosullar"]) + fonksiyon_sayisi
+    elif strateji == "sira":
+        return 0
+    raise ValueError("Bilinmeyen strateji: " + str(strateji))
+
+
+def catisma_kumesi_bul(kurallar, atesleyenler, bellek, hasta, bulanik_sonuc):
+    # kosulu saglanan ve henuz ateslenmemis kurallar
+    kume = []
+    for kural in kurallar:
+        # ayni kural ikinci kez atesleme
+        if kural in atesleyenler:
+            continue
+        if kural_saglandi_mi(kural, bellek, hasta, bulanik_sonuc):
+            kume.append(kural)
+    return kume
+
+
+def kural_sec(catisma_kumesi, strateji):
+    secilen = catisma_kumesi[0]
+    for kural in catisma_kumesi:
+        # esitlikte listede once gelen kalir
+        if kural_kriteri(kural, strateji) > kural_kriteri(secilen, strateji):
+            secilen = kural
+    return secilen
+
+
+def kurali_atesle(kural, bellek):
+    yeni_olgular = {}
+    celiskiler = {}
+    for olgu, deger in kural["sonuclar"].items():
+        if olgu not in bellek:
+            bellek[olgu] = deger
+            yeni_olgular[olgu] = deger
+        # celiskide ilk yazilan deger korunur
+        elif bellek[olgu] != deger:
+            celiskiler[olgu] = deger
+    return yeni_olgular, celiskiler
+
+
+def zincirleme_dongusu(kurallar, bellek, hasta, bulanik_sonuc, strateji):
+    iz = []
+    atesleyenler = []
+    # her turda bir kural ateslenir, tur sayisi kural sayisini gecemez
+    for tur in range(1, len(kurallar) + 2):
+        kume = catisma_kumesi_bul(kurallar, atesleyenler, bellek, hasta, bulanik_sonuc)
+        # ateslenecek kural kalmadiysa dur
+        if len(kume) == 0:
+            break
+        secilen = kural_sec(kume, strateji)
+        yeni_olgular, celiskiler = kurali_atesle(secilen, bellek)
+        atesleyenler.append(secilen)
+        iz.append({
+            "tur": tur,
+            "catisma_kumesi": kume,
+            "kural": secilen,
+            "yeni_olgular": yeni_olgular,
+            "celiskiler": celiskiler,
+        })
+    return iz
+
+
+def ileri_zincirleme_calistir(hasta, bulanik_sonuc, kurallar, strateji="oncelik"):
+    """Hasta olgularindan baslayip kurallari atesleyerek on tani ve hedef birimi bulur."""
+    bellek = calisma_bellegi_olustur(hasta, bulanik_sonuc)
+    normal_kurallar = [kurali_normallestir(kural) for kural in kurallar]
+    iz = zincirleme_dongusu(normal_kurallar, bellek, hasta, bulanik_sonuc, strateji)
+
+    tetiklenenler = []
+    adimlar = []
+    for kayit in iz:
+        tetiklenenler.append(kayit["kural"]["id"])
+        adimlar.append(f"Adim {kayit['tur']}: {kayit['kural']['id']} atesledi.")
+
+    # hedef bulunamazsa hasta bulundugu yerde kalir (her zaman graf dugumu)
     return CikarimSonucu(
-        on_tani="Taslak On Tani",
-        hedef_birim="Kardiyoloji",
-        tetiklenen_kurallar=["K1"],
-        aciklama_adimlari=[
-            "Taslak aciklama: Gercek kural zinciri Rol 8 tarafindan eklenecek."
-        ],
+        on_tani=bellek.get("on_tani", "Kesin on tani konulamadi"),
+        hedef_birim=bellek.get("hedef_birim", hasta.bulundugu_konum),
+        tetiklenen_kurallar=tetiklenenler,
+        aciklama_adimlari=adimlar,
     )
