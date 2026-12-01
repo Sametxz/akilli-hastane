@@ -287,3 +287,84 @@ def ileri_zincirleme_calistir(hasta, bulanik_sonuc, kurallar, strateji="oncelik"
         tetiklenen_kurallar=tetiklenenler,
         aciklama_adimlari=adimlar,
     )
+
+
+def kurali_kanitla(kural, bellek, hasta, bulanik_sonuc, kurallar, ziyaret_edilen, adimlar, girinti):
+    bosluk = "  " * girinti
+    adimlar.append(f"{bosluk}{kural['id']} deneniyor: {kural['aciklama']}")
+    if kural["kosul"] is not None:
+        if not kural["kosul"](hasta, bulanik_sonuc):
+            adimlar.append(f"{bosluk}  {kural['id']} kosulu girdi olgulariyla saglanmadi")
+            return "yanlis"
+        adimlar.append(f"{bosluk}  {kural['id']} kosulu girdi olgulariyla saglandi")
+    sonuc = "dogru"
+    for alt_hedef in kural["kosullar"]:
+        durum = hedefi_kanitla(
+            alt_hedef, bellek, hasta, bulanik_sonuc, kurallar,
+            ziyaret_edilen, adimlar, girinti + 1, kural["id"],
+        )
+        if durum == "yanlis":
+            return "yanlis"
+        if durum == "bilinmiyor":
+            sonuc = "bilinmiyor"
+    return sonuc
+
+
+def hedefi_kanitla(hedef, bellek, hasta, bulanik_sonuc, kurallar, ziyaret_edilen, adimlar, girinti, isteyen):
+    olgu, islem, deger = hedef
+    bosluk = "  " * girinti
+    if isteyen is None:
+        satir = f"{bosluk}HEDEF {olgu} {islem} {deger}"
+    else:
+        satir = f"{bosluk}ALT HEDEF {olgu} {islem} {deger} ({isteyen} icin gerekli)"
+    if olgu in bellek:
+        saglandi = kosul_saglandi_mi(bellek, hedef)
+        durum = "dogru" if saglandi else "yanlis"
+        adimlar.append(f"{satir}: {durum} (girdi olgusu {olgu}={bellek[olgu]})")
+        return durum
+    # ayni hedef zaten kanitlanmaya calisiliyorsa dongu var
+    if hedef in ziyaret_edilen:
+        adimlar.append(f"{satir}: bilinmiyor (dongu)")
+        return "bilinmiyor"
+
+    adimlar.append(satir)
+    sonuc = None
+    for kural in kurallar:
+        if olgu not in kural["sonuclar"] or not kosulu_var_mi(kural):
+            continue
+        if not kosul_saglandi_mi(kural["sonuclar"], hedef):
+            continue
+        durum = kurali_kanitla(
+            kural, bellek, hasta, bulanik_sonuc, kurallar,
+            ziyaret_edilen | {hedef}, adimlar, girinti + 1,
+        )
+        if durum == "dogru":
+            adimlar.append(f"{bosluk}{olgu} kanitlandi ({kural['id']})")
+            return "dogru"
+        # bir kural bilinmiyorsa hedef icin yanlis denemez
+        if sonuc != "bilinmiyor":
+            sonuc = durum
+    if sonuc is None:
+        adimlar.append(f"{bosluk}  {olgu} bilinmiyor (girdi degil, ureten kural yok)")
+        return "bilinmiyor"
+    return sonuc
+
+
+def geri_zincirleme_calistir(hedef_olgu, hedef_deger, hasta, bulanik_sonuc, kurallar):
+    """Hedeften geriye giderek kanit arar, girintili kanit adimlarini dondurur."""
+    bellek = calisma_bellegi_olustur(hasta, bulanik_sonuc)
+    normal_kurallar = [kurali_normallestir(kural) for kural in kurallar]
+    adimlar = []
+    durum = hedefi_kanitla(
+        (hedef_olgu, "==", hedef_deger), bellek, hasta, bulanik_sonuc,
+        normal_kurallar, set(), adimlar, 0, None,
+    )
+    sonuclar = {"dogru": "kanitlandi", "yanlis": "kanitlanamadi", "bilinmiyor": "bilinmiyor"}
+    adimlar.append(f"SONUC: {hedef_olgu}={hedef_deger} {sonuclar[durum]}")
+    # kanitlanan hedef, cakisma cozumunde baska kurala yenilmis olabilir
+    zincirleme_dongusu(normal_kurallar, bellek, hasta, bulanik_sonuc, "oncelik")
+    if durum == "dogru" and hedef_olgu not in bellek:
+        adimlar.append(f"NOT: ileri zincirleme cakisma nedeniyle {hedef_olgu} olgusunu uretmedi")
+    elif durum == "dogru" and bellek[hedef_olgu] != hedef_deger:
+        adimlar.append(f"NOT: ileri zincirleme cakismada {hedef_olgu}={bellek[hedef_olgu]} secti")
+    return adimlar

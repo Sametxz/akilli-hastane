@@ -12,6 +12,7 @@ from src.modul2_arama.graf import hastane_grafini_olustur
 from src.modul4_kural_tabanli.bilgi_tabani import kurallari_getir
 from src.modul4_kural_tabanli.cikarim_motoru import (
     calisma_bellegi_olustur,
+    geri_zincirleme_calistir,
     ileri_zincirleme_calistir,
     kosul_saglandi_mi,
     kosulu_var_mi,
@@ -515,6 +516,126 @@ def test_aciklama_duz_ascii_metin_listesi():
             assert isinstance(satir, str)
             assert satir.isascii()
             assert "\n" not in satir
+
+
+def geri(olgu, deger, kurallar, hasta=None, bulanik=None):
+    if hasta is None:
+        hasta = hasta_olustur()
+    if bulanik is None:
+        bulanik = bulanik_olustur()
+    return geri_zincirleme_calistir(olgu, deger, hasta, bulanik, kurallar)
+
+
+def test_geri_ders_ornegi_e_hedefi():
+    kurallar = [girdi_kurali("A", "B")] + ders_kurallari()
+    adimlar = geri("E", True, kurallar)
+    assert adimlar[0] == "HEDEF E == True"
+    assert adimlar[-1] == "SONUC: E=True kanitlandi"
+    hedefler = [satir.strip().split(" ==")[0] for satir in adimlar if "ALT HEDEF" in satir]
+    assert [ad for ad in hedefler if not ad.startswith("ALT HEDEF yas")] == [
+        "ALT HEDEF C", "ALT HEDEF B", "ALT HEDEF D", "ALT HEDEF A", "ALT HEDEF B",
+    ]
+
+
+def test_geri_zincir_girintili_kanit_verir():
+    assert geri("hedef_birim", "Kardiyoloji", zincir_kurallari()) == [
+        "HEDEF hedef_birim == Kardiyoloji",
+        "  Z2 deneniyor: Kardiyak risk yuksek ve skor 70 ustuyse kardiyolojiye sevk",
+        "    ALT HEDEF kardiyak_risk == yuksek (Z2 icin gerekli)",
+        "      Z1 deneniyor: Yas > 50 ve gogus agrisi varsa kardiyak risk yuksek",
+        "        ALT HEDEF yas > 50 (Z1 icin gerekli): dogru (girdi olgusu yas=62)",
+        "        ALT HEDEF gogus_agrisi == True (Z1 icin gerekli): dogru (girdi olgusu gogus_agrisi=True)",
+        "    kardiyak_risk kanitlandi (Z1)",
+        "    ALT HEDEF aciliyet_skoru >= 70 (Z2 icin gerekli): dogru (girdi olgusu aciliyet_skoru=75.0)",
+        "hedef_birim kanitlandi (Z2)",
+        "SONUC: hedef_birim=Kardiyoloji kanitlandi",
+    ]
+
+
+def test_geri_bellekteki_olgu_dogrudan_cevaplanir():
+    assert geri("yas", 62, [])[-1] == "SONUC: yas=62 kanitlandi"
+    assert geri("yas", 40, [])[-1] == "SONUC: yas=40 kanitlanamadi"
+
+
+def test_geri_bilinmeyen_olgu():
+    assert geri("E", True, ders_kurallari())[-1] == "SONUC: E=True bilinmiyor"
+    assert geri("olmayan", True, [])[-1] == "SONUC: olmayan=True bilinmiyor"
+
+
+def test_geri_dongude_takilmaz():
+    kurallar = [
+        {"id": "D1", "kosullar": [("X", "==", True)], "sonuclar": {"Y": True}},
+        {"id": "D2", "kosullar": [("Y", "==", True)], "sonuclar": {"X": True}},
+    ]
+    adimlar = geri("Y", True, kurallar)
+    assert adimlar[-1] == "SONUC: Y=True bilinmiyor"
+    assert any(satir.endswith("bilinmiyor (dongu)") for satir in adimlar)
+
+
+def test_geri_dongu_disindaki_kurali_dener():
+    kurallar = [
+        {"id": "D1", "kosullar": [("X", "==", True)], "sonuclar": {"Y": True}},
+        {"id": "D2", "kosullar": [("Y", "==", True)], "sonuclar": {"X": True}},
+        girdi_kurali("X"),
+    ]
+    assert geri("Y", True, kurallar)[-1] == "SONUC: Y=True kanitlandi"
+
+
+def test_geri_fonksiyonlu_kural():
+    assert geri("hedef_birim", "Kardiyoloji", fonksiyonlu_kurallar())[-1].endswith(" kanitlandi")
+    genc = hasta_olustur(yas=25)
+    assert geri("hedef_birim", "Kardiyoloji", fonksiyonlu_kurallar(), genc)[-1].endswith("kanitlanamadi")
+
+
+def test_geri_bir_kural_basarisizsa_digerini_dener():
+    hasta = hasta_olustur(yas=40, nabiz=140)
+    adimlar = geri("hedef_birim", "Kardiyoloji", fonksiyonlu_kurallar(), hasta)
+    assert "hedef_birim kanitlandi (K6)" in adimlar
+
+
+def test_geri_yanlis_ve_bilinmiyor_kurallari_sirasindan_bagimsiz():
+    yanlis = {"id": "Y", "kosullar": [("yas", "<", 10)], "sonuclar": {"x": True}}
+    bilinmeyen = {"id": "B", "kosullar": [("q", "==", 1)], "sonuclar": {"x": True}}
+    for kurallar in [[yanlis, bilinmeyen], [bilinmeyen, yanlis]]:
+        assert geri("x", True, kurallar)[-1] == "SONUC: x=True bilinmiyor"
+
+
+def test_geri_ve_baglacinda_yanlis_bilinmiyordan_ustun():
+    for kosullar in [[("yas", "<", 10), ("q", "==", 1)], [("q", "==", 1), ("yas", "<", 10)]]:
+        kural = {"id": "K", "kosullar": kosullar, "sonuclar": {"x": True}}
+        assert geri("x", True, [kural])[-1] == "SONUC: x=True kanitlanamadi"
+
+
+def test_geri_kosulsuz_kuralla_kanitlamaz():
+    kural = {"id": "K0", "hedef_birim": "Noroloji"}
+    assert geri("hedef_birim", "Noroloji", [kural])[-1].endswith("bilinmiyor")
+
+
+def test_geri_cakismada_kaybeden_hedef_icin_not_yazilir():
+    adimlar = geri("hedef_birim", "Kardiyoloji", fonksiyonlu_kurallar(), sok_hastasi())
+    assert adimlar[-2] == "SONUC: hedef_birim=Kardiyoloji kanitlandi"
+    assert adimlar[-1] == "NOT: ileri zincirleme cakismada hedef_birim=Yogun_Bakim secti"
+
+
+def test_geri_gercek_bilgi_tabaniyla_cokmez():
+    adimlar = geri("hedef_birim", "Kardiyoloji", kurallari_getir())
+    assert adimlar[-1].startswith(("SONUC", "NOT"))
+
+
+def test_geri_baska_deger_ureten_kural_kanit_sayilmaz():
+    adimlar = geri("hedef_birim", "Noroloji", fonksiyonlu_kurallar())
+    assert adimlar[-1] == "SONUC: hedef_birim=Noroloji bilinmiyor"
+
+
+def test_geri_kaybeden_ara_olguya_dayanan_kanit_cokmez():
+    kurallar = [
+        {"id": "A1", "oncelik": 2, "kosullar": [("yas", ">", 0)], "sonuclar": {"ara": 1}},
+        {"id": "A2", "oncelik": 1, "kosullar": [("yas", ">", 0)], "sonuclar": {"ara": 2}},
+        {"id": "H", "oncelik": 3, "kosullar": [("ara", "==", 2)], "sonuclar": {"x": True}},
+    ]
+    adimlar = geri("x", True, kurallar)
+    assert adimlar[-2] == "SONUC: x=True kanitlandi"
+    assert adimlar[-1] == "NOT: ileri zincirleme cakisma nedeniyle x olgusunu uretmedi"
 
 
 if __name__ == "__main__":
