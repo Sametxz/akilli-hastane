@@ -384,6 +384,139 @@ def test_gercek_bilgi_tabani_hedefi_grafta():
         assert sonuc.hedef_birim in graf.komsular
 
 
+def baslayanlar(sonuc, on_ek):
+    return [satir for satir in sonuc.aciklama_adimlari if satir.startswith(on_ek)]
+
+
+def test_aciklama_girdi_olgulariyla_baslar():
+    beklenen = (
+        "Girdi olgulari: yas=62, ates=38.6, nabiz=118, tansiyon=150/95, agri=8, "
+        "gogus_agrisi=True, aciliyet_skoru=75.0, risk_seviyesi=Yuksek"
+    )
+    for kurallar in [fonksiyonlu_kurallar(), zincir_kurallari(), []]:
+        assert calistir(kurallar).aciklama_adimlari[0] == beklenen
+
+
+def test_adim_satirlari_tetiklenenlerle_ayni_sirada():
+    sonuc = calistir(fonksiyonlu_kurallar(), sok_hastasi(), bulanik_olustur(risk="Kritik"))
+    adimlar = baslayanlar(sonuc, "Adim ")
+    assert len(adimlar) == len(sonuc.tetiklenen_kurallar)
+    for sira, kimlik in enumerate(sonuc.tetiklenen_kurallar):
+        assert adimlar[sira].startswith(f"Adim {sira + 1}: {kimlik} atesledi")
+
+
+def test_fonksiyonlu_kuralin_adim_satiri():
+    assert baslayanlar(calistir(fonksiyonlu_kurallar()), "Adim ") == [
+        "Adim 1: K1 atesledi (oncelik 100). "
+        "Kural: Yas > 50 ve gogus agrisi varsa yuksek kardiyak risk. "
+        "Yeni olgu: on_tani=Akut Koroner Sendrom Suphesi, hedef_birim=Kardiyoloji"
+    ]
+
+
+def test_tuple_kuralin_adimi_kosul_degerlerini_yazar():
+    adim = baslayanlar(calistir(zincir_kurallari()), "Adim 1")[0]
+    assert "Cunku yas=62 > 50 VE gogus_agrisi=True." in adim
+    assert adim.endswith("Yeni olgu: kardiyak_risk=yuksek")
+
+
+def test_yeni_olgu_yazmayan_adim_belirtilir():
+    sonuc = calistir(fonksiyonlu_kurallar(), sok_hastasi())
+    assert baslayanlar(sonuc, "Adim 2")[0].endswith("Yeni olgu yok.")
+
+
+def test_catisma_satiri_secilen_ve_kaybedenleri_yazar():
+    satirlar = baslayanlar(calistir(fonksiyonlu_kurallar(), sok_hastasi()), "Catisma")
+    assert satirlar[0] == (
+        "Catisma (tur 1): K3 (200) secildi; K6 (130) ve K1 (100) de tetiklendi ama "
+        "daha dusuk oncelikli, hedef_birim degistirilmedi -> CELISKI kaydi: K6, K1"
+    )
+    assert len(satirlar) == 2
+    assert "CELISKI" not in satirlar[1]
+
+
+def test_ayni_hedefi_oneren_kural_hedef_celiskisi_sayilmaz():
+    sonuc = calistir(fonksiyonlu_kurallar(), sok_hastasi(), bulanik_olustur(risk="Kritik"))
+    assert baslayanlar(sonuc, "Catisma")[0].endswith("CELISKI kaydi: K6, K1")
+    assert not baslayanlar(sonuc, "CELISKI: K2 kurali hedef_birim")
+
+
+def test_esit_oncelik_catisma_satirinda_belirtilir():
+    kurallar = [
+        {"id": "A1", "oncelik": 50, "kosullar": [("yas", ">", 0)], "sonuclar": {"x": 1}},
+        {"id": "A2", "oncelik": 50, "kosullar": [("yas", ">", 0)], "sonuclar": {"y": 1}},
+    ]
+    satir = baslayanlar(calistir(kurallar), "Catisma")[0]
+    assert "veya esit (esitlikte listede ilk gelen secilir)" in satir
+
+
+def test_sonradan_tetiklenen_kural_onceki_catismada_yazilmaz():
+    satir = baslayanlar(calistir([girdi_kurali("A", "B")] + ders_kurallari(), strateji="sira"), "Catisma")[0]
+    assert satir == "Catisma (tur 2): K1 (0) secildi; K2 (0) de tetiklendi ama listede daha sonra"
+
+
+def test_tek_kural_tetiklenirse_catisma_satiri_yok():
+    assert baslayanlar(calistir(fonksiyonlu_kurallar()), "Catisma") == []
+
+
+def test_catisma_nedeni_stratejiye_gore_degisir():
+    for strateji, neden in [("ozgulluk", "daha az kosullu"), ("sira", "listede daha sonra")]:
+        sonuc = calistir(fonksiyonlu_kurallar(), sok_hastasi(), strateji=strateji)
+        assert neden in baslayanlar(sonuc, "Catisma")[0]
+
+
+def test_celiski_satiri_korunan_degeri_yazar():
+    sonuc = calistir(fonksiyonlu_kurallar(), sok_hastasi())
+    beklenen = (
+        "CELISKI: K1 kurali hedef_birim=Kardiyoloji yazmak istedi, "
+        "mevcut deger korundu (hedef_birim=Yogun_Bakim)"
+    )
+    assert beklenen in sonuc.aciklama_adimlari
+
+
+def test_kosulsuz_kural_icin_uyari_yazilir():
+    kosulsuz = {"id": "K0", "oncelik": 500, "hedef_birim": "Noroloji"}
+    sonuc = calistir([kosulsuz] + fonksiyonlu_kurallar())
+    assert baslayanlar(sonuc, "UYARI") == ["UYARI: K0 kuralinin kosulu yok, atlandi"]
+    assert baslayanlar(calistir(fonksiyonlu_kurallar()), "UYARI") == []
+
+
+def test_neden_ozeti_girdi_olgularina_kadar_iner():
+    adimlar = calistir(zincir_kurallari()).aciklama_adimlari
+    bas = adimlar.index("NEDEN? Hedef birim: Kardiyoloji")
+    assert adimlar[bas + 1:] == [
+        "  hedef_birim=Kardiyoloji <- Z2: Kardiyak risk yuksek ve skor 70 ustuyse kardiyolojiye sevk",
+        "    kardiyak_risk=yuksek <- Z1: Yas > 50 ve gogus agrisi varsa kardiyak risk yuksek",
+        "      yas=62 (girdi olgusu)",
+        "      gogus_agrisi=True (girdi olgusu)",
+        "    aciliyet_skoru=75.0 (girdi olgusu)",
+    ]
+
+
+def test_neden_ozeti_kazanan_kurali_gosterir():
+    adimlar = calistir(fonksiyonlu_kurallar(), sok_hastasi()).aciklama_adimlari
+    bas = adimlar.index("NEDEN? Hedef birim: Yogun_Bakim")
+    assert adimlar[bas + 1].startswith("  hedef_birim=Yogun_Bakim <- K3")
+    assert adimlar[bas + 2:] == ["    K3 kosulu girdi olgulariyla saglandi"]
+
+
+def test_sonuc_yoksa_nedeni_yazilir():
+    hasta = hasta_olustur(konum="Triyaj")
+    assert calistir([], hasta).aciklama_adimlari[-1] == (
+        "NEDEN? hicbir kuralin kosulu saglanmadi; hasta bulundugu konumda kaldi (Triyaj)"
+    )
+    assert calistir([girdi_kurali("A")], hasta).aciklama_adimlari[-1] == (
+        "NEDEN? ateslenen kurallar hedef_birim uretmedi; hasta bulundugu konumda kaldi (Triyaj)"
+    )
+
+
+def test_aciklama_duz_ascii_metin_listesi():
+    for kurallar in [fonksiyonlu_kurallar(), zincir_kurallari(), kurallari_getir()]:
+        for satir in calistir(kurallar, sok_hastasi()).aciklama_adimlari:
+            assert isinstance(satir, str)
+            assert satir.isascii()
+            assert "\n" not in satir
+
+
 if __name__ == "__main__":
     sayac = 0
     for ad, test in list(globals().items()):
