@@ -74,3 +74,51 @@ def birlesik_uyelik(y, cikis_gucleri):
         if kesik_deger > en_yuksek:
             en_yuksek = kesik_deger
     return en_yuksek
+
+    def centroid_hesapla(cikis_gucleri, adim=0.5):
+    # Agirlik merkezi (Centroid) yontemi ile kesin skora donusturme
+    alt, ust = ACILIYET_ARALIGI
+    pay = 0.0
+    payda = 0.0
+    y = alt
+    while y <= ust:
+        mu = birlesik_uyelik(y, cikis_gucleri)
+        pay += y * mu
+        payda += mu
+        y += adim
+
+    if payda == 0:
+        return 0.0
+    return pay / payda
+
+
+def risk_etiketi_bul(skor):
+    # Hesaplanan skorun en yuksek uyelige sahip oldugu risk etiketini dondurur
+    secilen_etiket = "Dusuk"
+    max_uyelik = -1.0
+    for etiket, tanim in ACILIYET_KUMELERI.items():
+        uyelik = kume_uyeligi(skor, tanim)
+        if uyelik > max_uyelik:
+            max_uyelik = uyelik
+            secilen_etiket = etiket
+    return secilen_etiket
+
+
+def bulanik_triyaj_hesapla(ates, nabiz, agri_seviyesi):
+    giris_uyelikleri = hasta_girislerini_bulaniklastir(ates, nabiz, agri_seviyesi)
+    cikis_gucleri, ateslenen_kurallar = kurallari_islet(giris_uyelikleri)
+    skor = round(centroid_hesapla(cikis_gucleri), 2)
+
+    uyelik_degerleri = {
+        "ates": giris_uyelikleri["ates"],
+        "nabiz": giris_uyelikleri["nabiz"],
+        "agri": giris_uyelikleri["agri"],
+        "cikis_gucleri": {k: round(v, 4) for k, v in cikis_gucleri.items()},
+        "ateslenen_kurallar": ateslenen_kurallar,
+    }
+
+    return BulanikSonuc(
+        aciliyet_skoru=skor,
+        risk_seviyesi=risk_etiketi_bul(skor),
+        uyelik_degerleri=uyelik_degerleri,
+    )
