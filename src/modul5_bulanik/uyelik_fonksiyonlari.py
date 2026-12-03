@@ -21,6 +21,7 @@
 #   mu(x) = (c - x) / (c - b) , b < x < c    (dusen kenar)
 #   Tepe noktasi b'de mu = 1 olur. [ mu(x) = 1 ]
 # ==============================================================================
+
 def ucgen_uyelik(x, a, b, c):
     if x <= a or x >= c:
         # Tepe noktasi kenara denk geliyorsa (a == b veya b == c) x == b'de 1 olmali
@@ -30,6 +31,8 @@ def ucgen_uyelik(x, a, b, c):
     if x <= b:
         return (x - a) / (b - a)
     return (c - x) / (c - b)
+
+
 # ==============================================================================
 # 2. BOLUM: YAMUK UYELIK FONKSIYONU
 #
@@ -46,6 +49,7 @@ def ucgen_uyelik(x, a, b, c):
 #   Not: a == b yazilirsa sol omuz (soldan hep 1), c == d yazilirsa sag omuz olur.
 #   Ornek: Yuksek ates icin (38.5, 39.5, 42, 42) -> 39.5 ve ustu hep 1.
 # ==============================================================================
+
 def yamuk_uyelik(x, a, b, c, d):
     if x < a or x > d:
         return 0.0
@@ -54,3 +58,45 @@ def yamuk_uyelik(x, a, b, c, d):
     if x < b:
         return (x - a) / (b - a)
     return (d - x) / (d - c)
+
+
+# ==============================================================================
+# 3. BOLUM: BULANIK DEGISKEN TANIMLARI
+# Her kume: "etiket": ("ucgen", a, b, c) veya ("yamuk", a, b, c, d)
+# Komsu kumeler bilerek ust uste bindirildi (ornek 37.0-37.5 arasi hem Normal
+# hem Hafif_Ates). Bulanik mantigin keskin sinir yerine kademeli gecisi budur.
+# ==============================================================================
+
+# Vucut sicakligi (Celsius), evren kumesi: 35 - 42
+ATES_KUMELERI = {
+    "Normal":      ("yamuk", 35.0, 35.0, 37.0, 37.5),
+    "Hafif_Ates":  ("ucgen", 37.0, 38.0, 39.0),
+    "Yuksek_Ates": ("yamuk", 38.5, 39.5, 42.0, 42.0),
+}
+ATES_ARALIGI = (35.0, 42.0)
+
+# Nabiz (atim/dakika), evren kumesi: 30 - 200
+NABIZ_KUMELERI = {
+    "Dusuk":     ("yamuk", 30.0, 30.0, 50.0, 60.0),
+    "Normal":    ("ucgen", 55.0, 75.0, 100.0),
+    "Tasikardi": ("yamuk", 90.0, 110.0, 200.0, 200.0),
+}
+NABIZ_ARALIGI = (30.0, 200.0)
+
+# Agri seviyesi (0-10 skala)
+AGRI_KUMELERI = {
+    "Hafif":    ("yamuk", 0.0, 0.0, 2.0, 4.0),
+    "Orta":     ("ucgen", 3.0, 5.0, 7.0),
+    "Siddetli": ("yamuk", 6.0, 8.0, 10.0, 10.0),
+}
+AGRI_ARALIGI = (0.0, 10.0)
+
+# CIKIS: Aciliyet katsayisi (0-100)
+ACILIYET_KUMELERI = {
+    "Dusuk":  ("yamuk", 0.0, 0.0, 20.0, 35.0),
+    "Orta":   ("ucgen", 25.0, 45.0, 65.0),
+    "Yuksek": ("ucgen", 55.0, 72.0, 88.0),
+    "Kritik": ("yamuk", 80.0, 90.0, 100.0, 100.0),
+}
+ACILIYET_ARALIGI = (0.0, 100.0)
+
