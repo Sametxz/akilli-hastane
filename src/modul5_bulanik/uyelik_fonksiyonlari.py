@@ -100,3 +100,46 @@ ACILIYET_KUMELERI = {
 }
 ACILIYET_ARALIGI = (0.0, 100.0)
 
+
+# ==============================================================================
+# 4. BOLUM: YARDIMCI FONKSIYONLAR
+# ==============================================================================
+
+def kume_uyeligi(x, kume_tanimi):
+    # Kume tanimindaki tipe gore dogru formulu cagirir.
+    tip = kume_tanimi[0]
+    parametreler = kume_tanimi[1:]
+    if tip == "ucgen":
+        return ucgen_uyelik(x, *parametreler)
+    if tip == "yamuk":
+        return yamuk_uyelik(x, *parametreler)
+    raise ValueError("Bilinmeyen uyelik fonksiyonu tipi: " + str(tip))
+
+def araliga_sinirla(x, aralik):
+    # Olcum evren kumesinin disindaysa (ornek ates 43) en yakin sinira cekilir,
+    # boylece 43 derece de "Yuksek_Ates" = 1 olarak degerlendirilir.
+    alt, ust = aralik
+    return max(alt, min(ust, x))
+
+
+# ==============================================================================
+# 5. BOLUM: BULANIKLASTIRMA 
+# Kesin bir sayiyi alir, o degiskenin her kumesine ait uyelik derecesini dondurur.
+# Ornek: bulaniklastir(37.2, ATES_KUMELERI, ATES_ARALIGI)
+#        -> {"Normal": 0.6, "Hafif_Ates": 0.2, "Yuksek_Ates": 0.0}
+# ==============================================================================
+
+def bulaniklastir(x, kumeler, aralik):
+    x = araliga_sinirla(float(x), aralik)
+    sonuc = {}
+    for etiket, tanim in kumeler.items():
+        sonuc[etiket] = round(kume_uyeligi(x, tanim), 4)
+    return sonuc
+
+def hasta_girislerini_bulaniklastir(ates, nabiz, agri_seviyesi):
+    # Uc giris degiskenini birden bulaniklastirir (Kisi B'nin kullandigi fonksiyon).
+    return {
+        "ates": bulaniklastir(ates, ATES_KUMELERI, ATES_ARALIGI),
+        "nabiz": bulaniklastir(nabiz, NABIZ_KUMELERI, NABIZ_ARALIGI),
+        "agri": bulaniklastir(agri_seviyesi, AGRI_KUMELERI, AGRI_ARALIGI),
+    }
