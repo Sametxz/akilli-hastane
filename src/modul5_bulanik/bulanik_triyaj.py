@@ -42,3 +42,35 @@ KURAL_TABANI = [
     ("Yuksek_Ates", "Tasikardi", "Orta", "Kritik"),
     ("Yuksek_Ates", "Tasikardi", "Siddetli", "Kritik"),
 ]
+
+def kurallari_islet(giris_uyelikleri):
+    # Mamdani min-max yontemiyle kurallari degerlendirir
+    ates_mu = giris_uyelikleri["ates"]
+    nabiz_mu = giris_uyelikleri["nabiz"]
+    agri_mu = giris_uyelikleri["agri"]
+
+    cikis_gucleri = {etiket: 0.0 for etiket in ACILIYET_KUMELERI}
+    ateslenen_kurallar = []
+
+    for ates_et, nabiz_et, agri_et, sonuc_et in KURAL_TABANI:
+        # VE baglaci icin en dusuk uyelik derecesini (min) aliyoruz
+        alfa = min(ates_mu[ates_et], nabiz_mu[nabiz_et], agri_mu[agri_et])
+        if alfa > 0:
+            ateslenen_kurallar.append(
+                f"EGER ates={ates_et} VE nabiz={nabiz_et} VE agri={agri_et} ISE aciliyet={sonuc_et} (alfa={alfa:.2f})"
+            )
+        # Ayni cikisa giden kurallarin en buyugunu (max) tutuyoruz
+        if alfa > cikis_gucleri[sonuc_et]:
+            cikis_gucleri[sonuc_et] = alfa
+
+    return cikis_gucleri, ateslenen_kurallar
+
+
+def birlesik_uyelik(y, cikis_gucleri):
+    # Cikis kumelerini alfa seviyesinde kesip (clipping) ust zarfini birlestirir
+    en_yuksek = 0.0
+    for etiket, tanim in ACILIYET_KUMELERI.items():
+        kesik_deger = min(cikis_gucleri[etiket], kume_uyeligi(y, tanim))
+        if kesik_deger > en_yuksek:
+            en_yuksek = kesik_deger
+    return en_yuksek
