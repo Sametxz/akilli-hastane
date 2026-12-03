@@ -43,6 +43,7 @@ KURAL_TABANI = [
     ("Yuksek_Ates", "Tasikardi", "Siddetli", "Kritik"),
 ]
 
+
 def kurallari_islet(giris_uyelikleri):
     # Mamdani min-max yontemiyle kurallari degerlendirir
     ates_mu = giris_uyelikleri["ates"]
@@ -75,7 +76,8 @@ def birlesik_uyelik(y, cikis_gucleri):
             en_yuksek = kesik_deger
     return en_yuksek
 
-    def centroid_hesapla(cikis_gucleri, adim=0.5):
+
+def centroid_hesapla(cikis_gucleri, adim=0.5):
     # Agirlik merkezi (Centroid) yontemi ile kesin skora donusturme
     alt, ust = ACILIYET_ARALIGI
     pay = 0.0
