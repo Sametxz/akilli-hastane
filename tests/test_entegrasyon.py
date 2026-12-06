@@ -1,7 +1,9 @@
+import tkinter as tk
 import unittest
 
-from src.veri_yapilari import Hasta, KaynakDurumu
+from src.arayuz.gui import AkilliHastaneGUI, SENARYOLAR
 from src.sistem_koordinatoru import SistemKoordinatoru
+from src.veri_yapilari import Hasta, KaynakDurumu
 
 
 class TestEntegrasyon(unittest.TestCase):
@@ -45,6 +47,26 @@ class TestEntegrasyon(unittest.TestCase):
             sonuc = self.koordinator.acil_vaka_isle(hasta, kaynak)
             self.assertIsNotNone(sonuc["bulanik_sonuc"].aciliyet_skoru)
             self.assertIsNotNone(sonuc["kaynak_karari"].secilen_aksiyon)
+
+    def test_sinir_durumlar_sifir_kaynak(self):
+        hasta = Hasta("Sinir Hasta", 40, 36.0, 60, 110, 70, 0, False, "Acil_Giris")
+        kaynak = KaynakDurumu(0, 0, 0)
+
+        sonuc = self.koordinator.acil_vaka_isle(hasta, kaynak)
+        self.assertEqual(len(sonuc["arama_sonuclari"]), 5)
+        self.assertIsNotNone(sonuc["kaynak_karari"].secilen_aksiyon)
+
+    def test_gui_senaryolar_ve_kapatma(self):
+        root = tk.Tk()
+        try:
+            app = AkilliHastaneGUI(root)
+            for ad in SENARYOLAR:
+                app._senaryo_yukle(ad)
+                app.calistir()
+                root.update_idletasks()
+            self.assertGreater(len(app.tree.get_children()), 0)
+        finally:
+            root.destroy()
 
 
 if __name__ == "__main__":
