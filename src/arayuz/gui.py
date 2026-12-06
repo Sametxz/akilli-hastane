@@ -1,3 +1,4 @@
+import inspect
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -58,11 +59,19 @@ class AkilliHastaneGUI:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("Akilli Hastane - GUI & Test Paneli (Rol 10)")
-        self.root.geometry("960x720")
+        self.root.geometry("1120x780")
         self.koordinator = SistemKoordinatoru()
+        self.son_arama_sonuclari = []
         self._arayuz_olustur()
         self._senaryo_yukle(list(SENARYOLAR.keys())[0])
         self.calistir()
+
+    def _vaka_isle_guvenli(self, hasta, kaynak, derinlik=3, sezgisel="manhattan"):
+        sig = inspect.signature(self.koordinator.acil_vaka_isle)
+        kwargs = {}
+        if "sezgisel" in sig.parameters:
+            kwargs["sezgisel"] = sezgisel
+        return self.koordinator.acil_vaka_isle(hasta, kaynak, derinlik, **kwargs)
 
     def _arayuz_olustur(self):
         ust = ttk.LabelFrame(self.root, text="Test Senaryosu & Kontrol", padding=8)
@@ -75,13 +84,26 @@ class AkilliHastaneGUI:
             textvariable=self.senaryo_var,
             values=list(SENARYOLAR.keys()),
             state="readonly",
-            width=42,
+            width=40,
         )
         combo.pack(side=tk.LEFT, padx=(0, 8))
-        combo.bind("<<ComboboxSelected>>", lambda _e: self._senaryo_yukle(self.senaryo_var.get()))
+        combo.bind("<<ComboboxSelected>>", self._senaryo_secildi)
+
+        ttk.Label(ust, text="Sezgisel:").pack(side=tk.LEFT, padx=(4, 4))
+        self.sezgisel_var = tk.StringVar(value="manhattan")
+        sezgisel_combo = ttk.Combobox(
+            ust,
+            textvariable=self.sezgisel_var,
+            values=["manhattan", "sld"],
+            state="readonly",
+            width=11,
+        )
+        sezgisel_combo.pack(side=tk.LEFT, padx=(0, 8))
+        sezgisel_combo.bind("<<ComboboxSelected>>", lambda _e: self.calistir())
 
         ttk.Button(ust, text="Calistir", command=self.calistir).pack(side=tk.LEFT, padx=4)
         ttk.Button(ust, text="Tum Senaryolari Test Et", command=self.tum_senaryolari_test_et).pack(side=tk.LEFT, padx=4)
+        ttk.Button(ust, text="PEAS & Ortam", command=self.peas_penceresi_ac).pack(side=tk.LEFT, padx=4)
 
         hasta_frame = ttk.LabelFrame(self.root, text="Hasta Bilgileri", padding=8)
         hasta_frame.pack(fill=tk.X, padx=10, pady=4)
@@ -123,33 +145,65 @@ class AkilliHastaneGUI:
         ozet_frame = ttk.LabelFrame(self.root, text="Triyaj, Kural Cikarimi & Kaynak Karari", padding=8)
         ozet_frame.pack(fill=tk.X, padx=10, pady=4)
 
-        self.ozet_text = tk.Text(ozet_frame, height=8, wrap=tk.WORD, font=("Menlo", 10))
-        self.ozet_text.pack(fill=tk.X)
+        ozet_scroll = ttk.Scrollbar(ozet_frame, orient=tk.VERTICAL)
+        self.ozet_text = tk.Text(
+            ozet_frame,
+            height=10,
+            wrap=tk.WORD,
+            font=("Consolas", 10),
+            yscrollcommand=ozet_scroll.set,
+        )
+        ozet_scroll.config(command=self.ozet_text.yview)
+        ozet_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.ozet_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        tablo_frame = ttk.LabelFrame(self.root, text="Arama Algoritmalari Karsilastirmasi", padding=8)
+        tablo_frame = ttk.LabelFrame(
+            self.root,
+            text="Arama Algoritmalari Karsilastirmasi (OPEN/CLOSED detayi icin satira tiklayin)",
+            padding=8,
+        )
         tablo_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=4)
 
-        kolonlar = ("algoritma", "yol", "maliyet", "dugum", "sure")
+        kolonlar = ("algoritma", "yol", "maliyet", "dugum", "open_closed", "sure")
         self.tree = ttk.Treeview(tablo_frame, columns=kolonlar, show="headings", height=6)
         self.tree.heading("algoritma", text="Algoritma")
         self.tree.heading("yol", text="Yol")
         self.tree.heading("maliyet", text="Maliyet")
-        self.tree.heading("dugum", text="Genisletilen Dugum")
+        self.tree.heading("dugum", text="Genisletilen")
+        self.tree.heading("open_closed", text="OPEN / CLOSED")
         self.tree.heading("sure", text="Sure (ms)")
 
-        self.tree.column("algoritma", width=130)
-        self.tree.column("yol", width=420)
-        self.tree.column("maliyet", width=80, anchor=tk.E)
-        self.tree.column("dugum", width=130, anchor=tk.E)
-        self.tree.column("sure", width=90, anchor=tk.E)
+        self.tree.column("algoritma", width=130, stretch=False)
+        self.tree.column("yol", width=620, stretch=False)
+        self.tree.column("maliyet", width=70, anchor=tk.E, stretch=False)
+        self.tree.column("dugum", width=90, anchor=tk.E, stretch=False)
+        self.tree.column("open_closed", width=105, anchor=tk.CENTER, stretch=False)
+        self.tree.column("sure", width=80, anchor=tk.E, stretch=False)
 
+        x_scroll = ttk.Scrollbar(tablo_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
+        self.tree.configure(xscrollcommand=x_scroll.set)
         self.tree.pack(fill=tk.BOTH, expand=True)
+        x_scroll.pack(fill=tk.X)
+        self.tree.bind("<<TreeviewSelect>>", self._arama_detayi_goster)
 
         log_frame = ttk.LabelFrame(self.root, text="Test & Senaryo Logu", padding=6)
         log_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=(2, 8))
 
-        self.log_text = tk.Text(log_frame, height=5, wrap=tk.WORD, font=("Menlo", 10))
-        self.log_text.pack(fill=tk.BOTH, expand=True)
+        log_scroll = ttk.Scrollbar(log_frame, orient=tk.VERTICAL)
+        self.log_text = tk.Text(
+            log_frame,
+            height=6,
+            wrap=tk.WORD,
+            font=("Consolas", 10),
+            yscrollcommand=log_scroll.set,
+        )
+        log_scroll.config(command=self.log_text.yview)
+        log_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        self.log_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+    def _senaryo_secildi(self, _event=None):
+        self._senaryo_yukle(self.senaryo_var.get())
+        self.calistir()
 
     def _senaryo_yukle(self, ad: str):
         if ad not in SENARYOLAR:
@@ -195,18 +249,25 @@ class AkilliHastaneGUI:
     def calistir(self):
         try:
             hasta, kaynak = self._formdan_veri_al()
-            sonuc = self.koordinator.acil_vaka_isle(hasta, kaynak)
+            sezgisel = self.sezgisel_var.get()
+            sonuc = self._vaka_isle_guvenli(hasta, kaynak, sezgisel=sezgisel)
             self._sonuclari_goster(sonuc)
-            self._log(f"[OK] {hasta.ad} -> Risk: {sonuc['bulanik_sonuc'].risk_seviyesi}, Birim: {sonuc['cikarim_sonucu'].hedef_birim}")
+            self._log(
+                f"[OK] {hasta.ad} ({sezgisel}) -> Risk: {sonuc['bulanik_sonuc'].risk_seviyesi}, "
+                f"Birim: {sonuc['cikarim_sonucu'].hedef_birim}"
+            )
         except Exception as exc:
             self._log(f"[HATA] {exc}")
             messagebox.showerror("Girdi veya Calistirma Hatasi", str(exc))
 
     def tum_senaryolari_test_et(self):
-        self._log("=== Tum Senaryolar Baslatildi ===")
+        sezgisel = self.sezgisel_var.get()
+        self._log(f"=== Tum Senaryolar Baslatildi (Sezgisel: {sezgisel}) ===")
         for ad, veri in SENARYOLAR.items():
             try:
-                sonuc = self.koordinator.acil_vaka_isle(veri["hasta"], veri["kaynak"], veri["derinlik"])
+                sonuc = self._vaka_isle_guvenli(
+                    veri["hasta"], veri["kaynak"], veri["derinlik"], sezgisel=sezgisel
+                )
                 self._log(
                     f"[BASARILI] {ad} | Skor: {sonuc['bulanik_sonuc'].aciliyet_skoru:.1f} | "
                     f"Birim: {sonuc['cikarim_sonucu'].hedef_birim} | "
@@ -217,21 +278,63 @@ class AkilliHastaneGUI:
         self._senaryo_yukle(list(SENARYOLAR.keys())[0])
         self.calistir()
 
+    def peas_penceresi_ac(self):
+        pencere = tk.Toplevel(self.root)
+        pencere.title("Modul 1: PEAS Analizi ve Ortam Karakterizasyonu")
+        pencere.geometry("820x560")
+
+        scroll = ttk.Scrollbar(pencere, orient=tk.VERTICAL)
+        metin = tk.Text(pencere, wrap=tk.WORD, font=("Consolas", 10), yscrollcommand=scroll.set)
+        scroll.config(command=metin.yview)
+        scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        metin.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=8, pady=8)
+
+        satirlar = ["=== PEAS ANALIZI ==="]
+        for ajan, bilesenler in self.koordinator.peas.items():
+            satirlar.append(f"\n[{ajan}]")
+            for baslik, aciklama in bilesenler.items():
+                satirlar.append(f"  - {baslik}: {aciklama}")
+
+        satirlar.append("\n=== ORTAM KARAKTERIZASYONU ===")
+        for ozellik, aciklama in self.koordinator.ortam.items():
+            satirlar.append(f"  - {ozellik}: {aciklama}")
+
+        metin.insert(tk.END, "\n".join(satirlar))
+        metin.config(state=tk.DISABLED)
+
+    def _arama_detayi_goster(self, _event=None):
+        secim = self.tree.selection()
+        if not secim:
+            return
+        indeks = self.tree.index(secim[0])
+        if indeks < len(self.son_arama_sonuclari):
+            arama = self.son_arama_sonuclari[indeks]
+            yol_str = " -> ".join(arama.yol) if arama.yol else "-"
+            self._log(
+                f"[{arama.algoritma_adi}] Yol: {yol_str}\n"
+                f"  OPEN ({len(arama.open_listesi_son)}): {arama.open_listesi_son}\n"
+                f"  CLOSED ({len(arama.closed_listesi_son)}): {arama.closed_listesi_son}"
+            )
+
     def _sonuclari_goster(self, sonuc: dict):
         b = sonuc["bulanik_sonuc"]
         c = sonuc["cikarim_sonucu"]
         k = sonuc["kaynak_karari"]
+        self.son_arama_sonuclari = sonuc["arama_sonuclari"]
 
-        adimlar = " | ".join(c.aciklama_adimlari) if c.aciklama_adimlari else "-"
         kurallar = ", ".join(c.tetiklenen_kurallar) if c.tetiklenen_kurallar else "-"
+        if c.aciklama_adimlari:
+            adimlar = "\n  - " + "\n  - ".join(c.aciklama_adimlari)
+        else:
+            adimlar = " -"
 
         ozet = (
-            f"Bulanik Triyaj   : Skor={b.aciliyet_skoru:.2f} | Risk={b.risk_seviyesi}\n"
-            f"Kural Cikarimi   : On Tani={c.on_tani} | Hedef Birim={c.hedef_birim} | Kurallar=[{kurallar}]\n"
-            f"Aciklama Adimlari : {adimlar}\n"
-            f"Kaynak Karari    : Aksiyon={k.secilen_aksiyon} | Skor={k.en_iyi_skor} | "
+            f"Bulanik Triyaj : Skor={b.aciliyet_skoru:.2f} | Risk={b.risk_seviyesi}\n"
+            f"Kural Cikarimi : On Tani={c.on_tani} | Hedef Birim={c.hedef_birim} | Kurallar=[{kurallar}]\n"
+            f"Kaynak Karari  : Aksiyon={k.secilen_aksiyon} | Skor={k.en_iyi_skor} | "
             f"Minimax={k.minimax_dugum_sayisi} | Alfa-Beta={k.alfabeta_dugum_sayisi} | "
-            f"Tasarruf=%{k.tasarruf_yuzdesi:.1f}"
+            f"Tasarruf=%{k.tasarruf_yuzdesi:.1f}\n"
+            f"Aciklama Adimlari:{adimlar}"
         )
         self.ozet_text.delete("1.0", tk.END)
         self.ozet_text.insert(tk.END, ozet)
@@ -239,8 +342,9 @@ class AkilliHastaneGUI:
         for satir in self.tree.get_children():
             self.tree.delete(satir)
 
-        for arama in sonuc["arama_sonuclari"]:
+        for arama in self.son_arama_sonuclari:
             yol_str = " -> ".join(arama.yol) if arama.yol else "-"
+            open_closed = f"{len(arama.open_listesi_son)} / {len(arama.closed_listesi_son)}"
             self.tree.insert(
                 "",
                 tk.END,
@@ -249,6 +353,7 @@ class AkilliHastaneGUI:
                     yol_str,
                     f"{arama.toplam_maliyet:.1f}",
                     arama.genisletilen_dugum,
+                    open_closed,
                     f"{arama.sure_ms:.3f}",
                 ),
             )
@@ -262,3 +367,7 @@ def arayuzu_baslat():
     root = tk.Tk()
     AkilliHastaneGUI(root)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    arayuzu_baslat()
