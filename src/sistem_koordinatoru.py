@@ -19,7 +19,7 @@ class SistemKoordinatoru:
         self.peas = peas_tablosunu_getir()
         self.ortam = ortam_ozelliklerini_getir()
 
-    def acil_vaka_isle(self, hasta, kaynak_durumu, derinlik=3):
+    def acil_vaka_isle(self, hasta, kaynak_durumu, derinlik=3, sezgisel="manhattan"):
         """
         Bir hasta geldiginde tum modulleri sirasiyla calistirir
         ve tum ciktilari tek bir sozluk olarak dondurur.
@@ -51,8 +51,8 @@ class SistemKoordinatoru:
             bfs_ara(self.graf, baslangic, hedef),
             dfs_ara(self.graf, baslangic, hedef),
             ucs_ara(self.graf, baslangic, hedef),
-            greedy_ara(self.graf, baslangic, hedef),
-            a_star_ara(self.graf, baslangic, hedef),
+            greedy_ara(self.graf, baslangic, hedef, yontem=sezgisel),
+            a_star_ara(self.graf, baslangic, hedef, yontem=sezgisel),
         ]
 
         return {
