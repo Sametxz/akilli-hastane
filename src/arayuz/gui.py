@@ -22,7 +22,7 @@ SENARYOLAR = {
         "kaynak": KaynakDurumu(bos_yogun_bakim=1, bos_ameliyathane=1, hazir_cerrahi_ekip=1),
         "derinlik": 3,
     },
-    "Senaryo 2: Yuksek Ates & Orta Risk": {
+    "Senaryo 2: Yuksek Ates & Tasikardi": {
         "hasta": Hasta(
             ad="Ayse Kaya",
             yas=34,
@@ -56,7 +56,7 @@ SENARYOLAR = {
 
 
 class AkilliHastaneGUI:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root):
         self.root = root
         self.root.title("Akilli Hastane - GUI & Test Paneli (Rol 10)")
         self.root.geometry("1120x780")
@@ -124,7 +124,17 @@ class AkilliHastaneGUI:
             col = (idx % 4) * 2
             ttk.Label(hasta_frame, text=etiket).grid(row=row, column=col, sticky=tk.W, padx=(6, 3), pady=2)
             var = tk.StringVar()
-            ttk.Entry(hasta_frame, textvariable=var, width=genislik).grid(row=row, column=col + 1, sticky=tk.W, padx=(0, 10), pady=2)
+            if key == "bulundugu_konum":
+                dugumler = sorted(self.koordinator.graf.komsular.keys())
+                ttk.Combobox(
+                    hasta_frame,
+                    textvariable=var,
+                    values=dugumler,
+                    state="readonly",
+                    width=genislik,
+                ).grid(row=row, column=col + 1, sticky=tk.W, padx=(0, 10), pady=2)
+            else:
+                ttk.Entry(hasta_frame, textvariable=var, width=genislik).grid(row=row, column=col + 1, sticky=tk.W, padx=(0, 10), pady=2)
             self.fields[key] = var
 
         self.gogus_var = tk.BooleanVar(value=False)
@@ -205,7 +215,7 @@ class AkilliHastaneGUI:
         self._senaryo_yukle(self.senaryo_var.get())
         self.calistir()
 
-    def _senaryo_yukle(self, ad: str):
+    def _senaryo_yukle(self, ad):
         if ad not in SENARYOLAR:
             return
         self.senaryo_var.set(ad)
@@ -228,21 +238,51 @@ class AkilliHastaneGUI:
         self.ek_var.set(str(k.hazir_cerrahi_ekip))
 
     def _formdan_veri_al(self):
+        try:
+            yas = int(self.fields["yas"].get())
+            ates = float(self.fields["ates"].get())
+            nabiz = int(self.fields["nabiz"].get())
+            tansiyon_buyuk = int(self.fields["tansiyon_buyuk"].get())
+            tansiyon_kucuk = int(self.fields["tansiyon_kucuk"].get())
+            agri_seviyesi = float(self.fields["agri_seviyesi"].get())
+            bos_yb = int(self.yb_var.get())
+            bos_am = int(self.am_var.get())
+            hazir_ekip = int(self.ek_var.get())
+        except ValueError:
+            raise ValueError("Sayisal alanlara gecerli sayilar girilmelidir.")
+
+        if yas < 0 or yas > 130:
+            raise ValueError("Yas 0 ile 130 arasinda olmalidir.")
+        if ates < 30.0 or ates > 45.0:
+            raise ValueError("Ates 30.0 ile 45.0 arasinda olmalidir.")
+        if nabiz < 20 or nabiz > 250:
+            raise ValueError("Nabiz 20 ile 250 arasinda olmalidir.")
+        if tansiyon_buyuk <= tansiyon_kucuk or tansiyon_kucuk <= 0:
+            raise ValueError("Buyuk tansiyon kucuk tansiyondan buyuk ve pozitif olmalidir.")
+        if agri_seviyesi < 0 or agri_seviyesi > 10:
+            raise ValueError("Agri seviyesi 0 ile 10 arasinda olmalidir.")
+        if bos_yb < 0 or bos_am < 0 or hazir_ekip < 0:
+            raise ValueError("Kaynak sayilari negatif olamaz.")
+
+        konum = self.fields["bulundugu_konum"].get().strip() or "Acil_Giris"
+        if konum not in self.koordinator.graf.komsular:
+            raise ValueError(f"Gecersiz konum: {konum}")
+
         hasta = Hasta(
             ad=self.fields["ad"].get().strip() or "Anonim",
-            yas=int(self.fields["yas"].get()),
-            ates=float(self.fields["ates"].get()),
-            nabiz=int(self.fields["nabiz"].get()),
-            tansiyon_buyuk=int(self.fields["tansiyon_buyuk"].get()),
-            tansiyon_kucuk=int(self.fields["tansiyon_kucuk"].get()),
-            agri_seviyesi=float(self.fields["agri_seviyesi"].get()),
+            yas=yas,
+            ates=ates,
+            nabiz=nabiz,
+            tansiyon_buyuk=tansiyon_buyuk,
+            tansiyon_kucuk=tansiyon_kucuk,
+            agri_seviyesi=agri_seviyesi,
             gogus_agrisi=self.gogus_var.get(),
-            bulundugu_konum=self.fields["bulundugu_konum"].get().strip() or "Acil_Giris",
+            bulundugu_konum=konum,
         )
         kaynak = KaynakDurumu(
-            bos_yogun_bakim=int(self.yb_var.get()),
-            bos_ameliyathane=int(self.am_var.get()),
-            hazir_cerrahi_ekip=int(self.ek_var.get()),
+            bos_yogun_bakim=bos_yb,
+            bos_ameliyathane=bos_am,
+            hazir_cerrahi_ekip=hazir_ekip,
         )
         return hasta, kaynak
 
@@ -316,7 +356,7 @@ class AkilliHastaneGUI:
                 f"  CLOSED ({len(arama.closed_listesi_son)}): {arama.closed_listesi_son}"
             )
 
-    def _sonuclari_goster(self, sonuc: dict):
+    def _sonuclari_goster(self, sonuc):
         b = sonuc["bulanik_sonuc"]
         c = sonuc["cikarim_sonucu"]
         k = sonuc["kaynak_karari"]
@@ -358,7 +398,7 @@ class AkilliHastaneGUI:
                 ),
             )
 
-    def _log(self, mesaj: str):
+    def _log(self, mesaj):
         self.log_text.insert(tk.END, mesaj + "\n")
         self.log_text.see(tk.END)
 
