@@ -334,9 +334,11 @@ def hedefi_kanitla(hedef, bellek, hasta, bulanik_sonuc, kurallar, ziyaret_edilen
             continue
         if not kosul_saglandi_mi(kural["sonuclar"], hedef):
             continue
+        yeni_ziyaret = set(ziyaret_edilen)
+        yeni_ziyaret.add(hedef)
         durum = kurali_kanitla(
             kural, bellek, hasta, bulanik_sonuc, kurallar,
-            ziyaret_edilen | {hedef}, adimlar, girinti + 1,
+            yeni_ziyaret, adimlar, girinti + 1,
         )
         if durum == "dogru":
             adimlar.append(f"{bosluk}{olgu} kanitlandi ({kural['id']})")
