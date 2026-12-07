@@ -1,4 +1,4 @@
-# Modul 2: Bilgisiz Arama Algoritmalari (BFS, DFS/IDS, UCS)
+# Modul 2: Bilgisiz Arama Algoritmalari (BFS, DFS, UCS)
 # Sorumlu: Rol 3 (Bilgisiz Arama Algoritmalari Sorumlusu)
 
 import time
@@ -89,13 +89,17 @@ def dfs_ara(graf, baslangic, hedef):
 
         if su_an == hedef:
             sure_ms = (time.perf_counter() - baslangic_zamani) * 1000
+            temiz_open = []
+            for d in open_listesi:
+                if d not in closed_listesi and d not in temiz_open:
+                    temiz_open.append(d)
             return AramaSonucu(
                 algoritma_adi="DFS",
                 yol=yolu_olustur(nereden, hedef),
                 toplam_maliyet=maliyetler[hedef],
                 genisletilen_dugum=genisletilen,
                 sure_ms=sure_ms,
-                open_listesi_son=list(open_listesi),
+                open_listesi_son=temiz_open,
                 closed_listesi_son=list(closed_listesi),
             )
 
@@ -141,13 +145,17 @@ def ucs_ara(graf, baslangic, hedef):
         # Boylece bulunan yolun en ucuz olmasi garanti olur.
         if su_an == hedef:
             sure_ms = (time.perf_counter() - baslangic_zamani) * 1000
+            temiz_open = []
+            for _, _, dugum in open_listesi:
+                if dugum not in closed_listesi and dugum not in temiz_open:
+                    temiz_open.append(dugum)
             return AramaSonucu(
                 algoritma_adi="UCS",
                 yol=yolu_olustur(nereden, hedef),
                 toplam_maliyet=maliyetler[hedef],
                 genisletilen_dugum=genisletilen,
                 sure_ms=sure_ms,
-                open_listesi_son=[dugum for _, _, dugum in open_listesi],
+                open_listesi_son=temiz_open,
                 closed_listesi_son=list(closed_listesi),
             )
 
