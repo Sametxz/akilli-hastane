@@ -1,7 +1,5 @@
-from src.veri_yapilari import BulanikSonuc
+﻿from src.veri_yapilari import BulanikSonuc
 from src.modul5_bulanik.uyelik_fonksiyonlari import (
-    ucgen_uyelik,
-    yamuk_uyelik,
     kume_uyeligi,
     hasta_girislerini_bulaniklastir,
     ACILIYET_KUMELERI,
